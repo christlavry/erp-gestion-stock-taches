@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -10,13 +9,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable;
 
     /**
-     * The attributes that are mass assignable.
+     * Les attributs assignables en masse
      *
-     * @var list<string>
+     * @var array<int, string>
      */
     protected $fillable = [
         'name',
@@ -25,9 +23,9 @@ class User extends Authenticatable
     ];
 
     /**
-     * The attributes that should be hidden for serialization.
+     * Les attributs à cacher pour la sérialisation
      *
-     * @var list<string>
+     * @var array<int, string>
      */
     protected $hidden = [
         'password',
@@ -35,90 +33,70 @@ class User extends Authenticatable
     ];
 
     /**
-     * Get the attributes that should be cast.
+     * Les attributs à caster
      *
-     * @return array<string, string>
+     * @var array<string, string>
      */
-    protected function casts(): array
+    protected $casts = [
+        'email_verified_at' => 'datetime',
+        'password' => 'hashed',
+    ];
+
+    /**
+     * Relation many-to-many avec Role
+     */
+    public function roles(): BelongsToMany
     {
-        return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
-        ];
+        return $this->belongsToMany(Role::class);
     }
 
+    /**
+     * Vérifier si l'utilisateur a un rôle précis
+     */
+    public function hasRole(string $role): bool
+    {
+        return $this->roles->contains('slug', $role);
+    }
 
-        // Relation avec les rôles
-        public function roles(): BelongsToMany
-        {
-            return $this->belongsToMany(Role::class);
-        }
-
-        // Vérifier si l'utilisateur a un rôle
-        public function hasRole($role): bool
-        {
-            if (is_string($role)) {
-                return $this->roles->contains('slug', $role);
-            }
-            return (bool) $role->intersect($this->roles)->count();
-        }
-
-        // Vérifier si l'utilisateur a l'un des rôles
-        public function hasAnyRole($roles): bool
-        {
-            if (is_array($roles)) {
-                foreach ($roles as $role) {
-                    if ($this->hasRole($role)) {
-                        return true;
-                    }
+    /**
+     * Vérifier si l'utilisateur a l'un des rôles donnés
+     */
+    public function hasAnyRole(array|string $roles): bool
+    {
+        if (is_array($roles)) {
+            foreach ($roles as $role) {
+                if ($this->hasRole($role)) {
+                    return true;
                 }
-            } else {
-                return $this->hasRole($roles);
             }
             return false;
         }
+        return $this->hasRole($roles);
+    }
 
-        // Assigner un rôle
-        public function assignRole($role): void
-        {
-            if (is_string($role)) {
-                $role = Role::where('slug', $role)->firstOrFail();
-            }
-            $this->roles()->syncWithoutDetaching($role);
-        }
+    /**
+     * Assigner un rôle
+     */
+    public function assignRole(string $role): void
+    {
+        $roleModel = Role::where('slug', $role)->firstOrFail();
+        $this->roles()->syncWithoutDetaching($roleModel);
+    }
 
-        // Retirer un rôle
-        public function removeRole($role): void
-        {
-            if (is_string($role)) {
-                $role = Role::where('slug', $role)->firstOrFail();
-            }
-            $this->roles()->detach($role);
-        }
+    /**
+     * Retirer un rôle
+     */
+    public function removeRole(string $role): void
+    {
+        $roleModel = Role::where('slug', $role)->firstOrFail();
+        $this->roles()->detach($roleModel);
+    }
 
-        // Vérifier si admin
-        public function isAdmin(): bool
-        {
-            return $this->hasRole('admin');
-        }
-
-        // Vérifier si RH
-        public function isRH(): bool
-        {
-            return $this->hasRole('rh');
-        }
-
-        // Vérifier si comptable
-        public function isComptable(): bool
-        {
-            return $this->hasRole('comptable');
-        }
-
-        // Vérifier si storekeeper
-        public function isStorekeeper(): bool
-        {
-            return $this->hasRole('storekeeper');
-        }
-
-
+    /**
+     * Méthodes utilitaires pour les rôles spécifiques
+     */
+    public function isAdmin(): bool { return $this->hasRole('admin'); }
+    public function isRH(): bool { return $this->hasRole('rh'); }
+    public function isComptable(): bool { return $this->hasRole('comptable'); }
+    public function isStorekeeper(): bool { return $this->hasRole('storekeeper'); }
 }
